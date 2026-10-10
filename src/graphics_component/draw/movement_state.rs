@@ -82,7 +82,6 @@ fn find_all_multiples_of_vector_within_bounding_box(
     bbox_top_left: glam::Vec2,
     bbox_bot_right: glam::Vec2,
 ) -> Option<Vec<glam::Vec2>> {
-    dbg!((vector, bbox_top_left, bbox_bot_right));
     // Find the possible range for k when considering only the x coordinates
     let k_bounds_from_x =
         find_integer_k_vals_for_scaling_in_bounds(vector.x, bbox_top_left.x, bbox_bot_right.x);
@@ -196,7 +195,6 @@ impl ScrollingMovementTracker {
         ) {
             println!("{}", line!());
             let on_screen_positions = self.get_unrounded_instance_positions();
-            dbg!(&on_screen_positions);
             if !on_screen_positions.is_empty() {
                 println!("{}", line!());
                 self.current_position = on_screen_positions[0];
@@ -226,13 +224,11 @@ impl ScrollingMovementTracker {
 
         let bbox_corner_1 = glam::vec2(self.displayable_x_bounds.0, self.displayable_y_bounds.0);
         let bbox_corner_2 = glam::vec2(self.displayable_x_bounds.1, self.displayable_y_bounds.1);
-        dbg!((bbox_corner_1, bbox_corner_2));
         let result = find_all_multiples_of_vector_within_bounding_box(
             self.periodicity_vector,
             bbox_corner_1 - self.current_position,
             bbox_corner_2 - self.current_position,
         );
-        dbg!(&result);
 
         match result {
             Some(positions) => positions.iter().map(|v| v + self.current_position).collect(),

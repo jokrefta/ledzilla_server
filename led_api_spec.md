@@ -1,4 +1,4 @@
-API version: 0.8.1
+API version: 0.8.2
 
 Date: 2026-09-27
 
@@ -16,7 +16,7 @@ Returns display capabilities.
 {
   "width": 64,
   "height": 32,
-  "api_version": "0.8.1",
+  "api_version": "0.8.2",
   "available_fonts": ["mono_default_4x6", "mono_default_5x7", ...],
 }
 ```
@@ -355,7 +355,7 @@ For a bar plot, each `data` point will result in a single bar.
   "plot_y_axis_max": 13,
   "axis_color": {...}, 
   "axis_stroke": 1,
-  "data": [-10, 10, 8, 11, 2]
+  "data": [-10, 10, 8, 11, 2.1]
 }
 ```
 

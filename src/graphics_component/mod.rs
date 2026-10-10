@@ -93,8 +93,8 @@ struct UnvalidatedPlot {
     y: i32,
     axis_color: Option<ColorSpec>,
     axis_stroke: Option<u32>,
-    plot_y_axis_min: i32,
-    plot_y_axis_max: i32,
+    plot_y_axis_min: f32,
+    plot_y_axis_max: f32,
     data: Vec<f32>,
 }
 
@@ -108,8 +108,8 @@ pub struct Plot {
     y: i32,
     axis_color: Option<ColorSpec>,
     axis_stroke: Option<u32>,
-    plot_y_axis_min: i32,
-    plot_y_axis_max: i32,
+    plot_y_axis_min: f32,
+    plot_y_axis_max: f32,
     data: Vec<f32>,
 }
 
@@ -491,8 +491,8 @@ mod tests {
             height: 40,
             x: 2,
             y: 10,
-            plot_y_axis_min: -13,
-            plot_y_axis_max: 13,
+            plot_y_axis_min: -13.0,
+            plot_y_axis_max: 13.0,
             data: vec![-10.0, 10.0, 8.0, 11.0, 2.0],
             axis_color: None,
             axis_stroke: None,

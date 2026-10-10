@@ -354,8 +354,8 @@ pub struct PlotDrawer {
 
 impl PlotDrawer {
     fn data_y_to_canvas_y(&self, data_y: f32) -> i32 {
-        let min = self.component.plot_y_axis_min as f32;
-        let max = self.component.plot_y_axis_max as f32;
+        let min = self.component.plot_y_axis_min;
+        let max = self.component.plot_y_axis_max;
         let clamped_y_offset = data_y.clamp(min, max) - min;
 
         let height_range = self.component.height - 1; // -1 to prevent max data point from being one pixel over the top
