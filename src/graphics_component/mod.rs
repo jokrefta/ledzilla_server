@@ -117,7 +117,7 @@ impl TryFrom<UnvalidatedPlot> for Plot {
     type Error = String;
 
     fn try_from(unval: UnvalidatedPlot) -> Result<Self, Self::Error> {
-        if !(unval.plot_y_axis_min < unval.plot_y_axis_max) {
+        if unval.plot_y_axis_min >= unval.plot_y_axis_max {
             return Err("bad plot_y_axis_min/max".to_string());
         }
 

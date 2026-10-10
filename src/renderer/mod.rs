@@ -120,7 +120,9 @@ where
                         Self::render(&mut self.components, rs, self.config.fps_log_lvl)
                     });
 
-                    if let Some(t) = self.components_expiration && std::time::Instant::now() > t {
+                    if let Some(t) = self.components_expiration
+                        && std::time::Instant::now() > t
+                    {
                         self.components.clear();
                         self.components_expiration = None;
                     }
