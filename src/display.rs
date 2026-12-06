@@ -74,12 +74,13 @@ mod led {
     use super::*;
     use rpi_led_panel::{Canvas, RGBMatrix};
 
+    #[derive(Debug)]
     pub struct LedDisplayWrapper {
         matrix: RGBMatrix,
-        current_canvas: Box<Canvas>,
+        current_canvas: Canvas,
     }
     impl LedDisplayWrapper {
-        pub fn new(matrix: RGBMatrix, initial_canvas: Box<Canvas>) -> Self {
+        pub fn new(matrix: RGBMatrix, initial_canvas: Canvas) -> Self {
             Self {
                 matrix,
                 current_canvas: initial_canvas,
@@ -95,21 +96,12 @@ mod led {
         }
 
         fn update_display(mut self) -> Self {
-            self.current_canvas = self.matrix.update_on_vsync(self.current_canvas);
+            self.current_canvas = self.matrix.update_on_vsync(self.current_canvas).unwrap();
             self
         }
 
         fn get_refresh_rate(&self) -> Option<u32> {
-            Some(self.matrix.get_framerate() as u32)
-        }
-    }
-
-    impl std::fmt::Debug for LedDisplayWrapper {
-        fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
-            f.debug_struct("LedDisplayWrapper")
-                .field("matrix", &format_args!("<does not impl Debug>"))
-                .field("current_canvas", &format_args!("<does not impl Debug>"))
-                .finish()
+            Some(self.matrix.framerate() as u32)
         }
     }
 }

@@ -112,7 +112,7 @@ fn mk_led_display_provider(config: &ConfigParser) -> impl FnMut() -> display::Le
             log::info!("Creating led display");
             let led_config = config.get_led_config().unwrap();
             let (matrix, canvas) =
-                rpi_led_panel::RGBMatrix::new(led_config, 0).expect("Matrix initialization failed");
+                rpi_led_panel::RGBMatrix::new(led_config).expect("Matrix initialization failed");
 
             LedDisplayWrapper::new(matrix, canvas)
         }

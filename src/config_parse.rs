@@ -70,8 +70,8 @@ impl ConfigParser {
         // In old rpi_led_panel versions this was not defaulted properly so set it explicitly to be safe
         config.hardware_mapping = HardwareMapping::regular();
 
-        // Need to keep sudo privs to be able to turn display off/on multiple times
-        config.drop_privs = false;
+        // Need to keep sudo privs to be able to turn display off/on multiple times. TODO make use of the new suspend capability in rpi_led_panel
+        config.no_drop_privs = true;
 
         Ok(config)
     }
