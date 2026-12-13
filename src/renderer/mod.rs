@@ -11,12 +11,14 @@ use crate::{
 
 use anyhow::Result;
 use log::debug;
-use std::fmt::Debug;
 use std::sync::mpsc::{Receiver, Sender};
 use std::sync::{Arc, Mutex};
+use std::{collections::VecDeque, fmt::Debug};
 use thiserror::Error;
 
 mod state;
+
+const FRAME_TIME_HISTORY_SIZE: usize = 60;
 
 #[derive(Debug, Error)]
 pub enum CommandError {
@@ -210,7 +212,8 @@ where
 
         State::Rendering(state::RenderingState {
             display,
-            recent_frame_timestamps: vec![],
+            recent_frame_timestamps: VecDeque::with_capacity(FRAME_TIME_HISTORY_SIZE),
+            last_fps_log_time: std::time::Instant::now(),
         })
     }
 
@@ -220,16 +223,27 @@ where
         State::Stopped
     }
 
+    /// Compute average FPS given timestamps for recent consecutive frames.
+    /// Return Some(FPS, avg_frame_time_ms) or None if not enough data.
+    fn compute_renderer_fps(timestamps: &VecDeque<std::time::Instant>) -> Option<(f32, f32)> {
+        if timestamps.len() <= 1 {
+            return None;
+        }
+        let avg_t = (*timestamps.back().unwrap() - *timestamps.front().unwrap()).as_secs_f32()
+            / (timestamps.len() - 1) as f32;
+        Some((1.0 / avg_t, avg_t * 1000.0))
+    }
+
     /// Take the display, draw onto it, update it, and return it back.
     fn render(
         components: &mut Vec<MovableComponentDrawer>,
         rendering_state: state::RenderingState<Disp>,
         fps_log_lvl: log::Level,
     ) -> state::RenderingState<Disp> {
-        // debug!("rendering");
         let state::RenderingState {
             mut display,
             mut recent_frame_timestamps,
+            mut last_fps_log_time,
         } = rendering_state;
 
         let canvas = display.get_draw_target();
@@ -238,22 +252,21 @@ where
         }
         display = display.update_display();
 
-        recent_frame_timestamps.push(std::time::Instant::now());
+        let now = std::time::Instant::now();
+        recent_frame_timestamps.push_back(now);
+        recent_frame_timestamps.retain_back(FRAME_TIME_HISTORY_SIZE);
         const LOG_THRESH: std::time::Duration = std::time::Duration::from_secs(1);
-        if recent_frame_timestamps.len() > 1
-            && *recent_frame_timestamps.last().unwrap() - *recent_frame_timestamps.first().unwrap()
-                >= LOG_THRESH
-        {
-            let avg_t = (*recent_frame_timestamps.last().unwrap() - *recent_frame_timestamps.first().unwrap())
-                .as_secs_f32()
-                / (recent_frame_timestamps.len() - 1) as f32;
-            log::log!(
-                fps_log_lvl,
-                "Frame rate: {:.0} ({:.1} ms per frame)",
-                1.0 / avg_t,
-                avg_t * 1000.0
-            );
-            recent_frame_timestamps.clear();
+        if now - last_fps_log_time > LOG_THRESH {
+            if let Some((renderer_fps, renderer_frametime)) =
+                Self::compute_renderer_fps(&recent_frame_timestamps)
+            {
+                log::log!(
+                    fps_log_lvl,
+                    "Frame rate: {:.0} ({:.1} ms per frame)",
+                    renderer_fps,
+                    renderer_frametime
+                );
+            }
 
             // If display supports reading refresh rate, also log that
             if let Some(r) = display.get_refresh_rate() {
@@ -264,11 +277,14 @@ where
                     1000.0 / r as f32,
                 );
             }
+
+            last_fps_log_time = now;
         }
 
         state::RenderingState {
             display,
             recent_frame_timestamps,
+            last_fps_log_time,
         }
     }
 

@@ -1,5 +1,8 @@
 use crate::display::GraphicsDisplay;
-use std::fmt::{Debug, Display};
+use std::{
+    collections::VecDeque,
+    fmt::{Debug, Display},
+};
 
 #[derive(Debug)]
 pub struct RenderingState<Disp>
@@ -7,7 +10,8 @@ where
     Disp: GraphicsDisplay + Debug,
 {
     pub display: Disp,
-    pub recent_frame_timestamps: Vec<std::time::Instant>,
+    pub recent_frame_timestamps: VecDeque<std::time::Instant>,
+    pub last_fps_log_time: std::time::Instant,
 }
 
 #[derive(Debug)]
