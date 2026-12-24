@@ -30,6 +30,10 @@ async function deleteFile(name: string): Promise<void> {
   await apiCall("DELETE", `/files/${encodeURIComponent(name)}`);
 }
 
+async function deleteAllFiles(): Promise<void> {
+  await apiCall("DELETE", "/files");
+}
+
 function renderFileRow(name: string): HTMLElement {
   const row = document.createElement("div");
   row.className = "file-row";
@@ -61,6 +65,9 @@ export async function refreshFileList(): Promise<void> {
 
   // These filenames are URI encoded, so reverse that
   files = files.map(name => decodeURIComponent(name));
+
+  const clearBtn = document.getElementById("btn-clear-files") as HTMLButtonElement | null;
+  if (clearBtn) clearBtn.disabled = files.length === 0;
 
   const list = document.getElementById("file-list");
   if (!list) return;
@@ -116,6 +123,17 @@ export function initFileManager(): void {
     // Refresh regardless of outcome: even a failed upload may be worth
     // re-checking (e.g. partial write), and this guarantees the list never
     // silently goes stale just because the try block above threw.
+    await refreshFileList();
+  });
+
+  document.getElementById("btn-clear-files")!.addEventListener("click", async () => {
+    if (!confirm(`Delete all files from the device?`)) return;
+    try {
+      await deleteAllFiles();
+    } catch (err) {
+      log(`Failed to delete all files: ${(err as Error).message}`, "err");
+    }
+    // Refresh even on failure, since some files may have been deleted.
     await refreshFileList();
   });
 }

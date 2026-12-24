@@ -21,7 +21,7 @@ use crate::{
     upload::{self, AnimatedImageBuf, ImageBuf, UploadError, UploadManager, UploadedAsset},
 };
 
-const API_VERSION: &str = "0.8.2";
+const API_VERSION: &str = "0.8.3";
 
 #[derive(Debug, Error)]
 pub enum LedzillaApiError {
@@ -248,6 +248,12 @@ pub fn handle_files_get(upload_manager: &Mutex<UploadManager>) -> Response {
     let upload_manager = upload_manager.lock().unwrap();
     let files = upload_manager.list_files();
     Response::json(&FilesList { files })
+}
+
+pub fn handle_files_delete_all(upload_manager: &Mutex<UploadManager>) -> Response {
+    let mut upload_manager = upload_manager.lock().unwrap();
+    upload_manager.clear();
+    Response::empty_204()
 }
 
 fn mk_image_asset(

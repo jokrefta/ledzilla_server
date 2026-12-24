@@ -209,6 +209,10 @@ impl UploadManager {
         self.assets.keys().map(|s| s.as_str()).collect()
     }
 
+    pub fn clear(&mut self) {
+        self.assets.clear()
+    }
+
     pub fn try_delete(&mut self, key: &str) -> Result<(), String> {
         match self.assets.remove(key) {
             Some(_) => Ok(()),

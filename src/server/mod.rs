@@ -58,6 +58,10 @@ pub fn handle_request(
 ) -> Response {
     rouille::log_custom(req, log_ok, log_err, || {
         router!(req,
+            (DELETE) (/api/files) => {
+                api::handle_files_delete_all(&upload_manager)
+
+            },
             (DELETE) (/api/files/{name_}) => {
                 let name: String = name_; // make macro infer the right type
                 api::handle_delete_file(req, &name, &upload_manager, &server_state)

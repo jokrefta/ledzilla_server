@@ -603,6 +603,16 @@ hr {
   font-size: 11px;
 }
 
+#btn-clear-files {
+  display: block;
+  margin: 0 0 10px auto; /* right-aligned under the list */
+}
+
+#btn-clear-files:disabled {
+  opacity: 0.35;
+  background: transparent;
+}
+
 /* ── Activity log ── */
 #log {
   flex: 1;

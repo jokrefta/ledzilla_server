@@ -1,6 +1,6 @@
-API version: 0.8.2
+API version: 0.8.3
 
-Date: 2026-09-27
+Date: 2026-12-24
 
 # LEDzilla API
 
@@ -16,7 +16,7 @@ Returns display capabilities.
 {
   "width": 64,
   "height": 32,
-  "api_version": "0.8.2",
+  "api_version": "0.8.3",
   "available_fonts": ["mono_default_4x6", "mono_default_5x7", ...],
 }
 ```
@@ -120,6 +120,15 @@ List uploaded files.
 ```
 
 ---
+
+## DELETE /files
+Delete all uploaded files. (If there are no files to delete in the first place, returns success.)
+
+Requires a `Ledzilla-Client-ID` header.
+
+**Response:**
+- `204 No Content` on success
+
 
 ## DELETE /files/\<name\>
 Delete an uploaded file.

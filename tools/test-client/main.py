@@ -86,8 +86,7 @@ def assert_reset_state():
     # reset as much as possible for new test case
     assert_post_display_off()
     assert_post_state(get_empty_state_json())
-    for filename in assert_list_files():
-        assert_delete_file(filename)
+    assert_delete_all_files()
 
 def assert_list_files() -> list:
     print("Sending GET /files")
@@ -95,6 +94,12 @@ def assert_list_files() -> list:
     print("  Response [{}]: {}".format(resp.status_code, resp.text))
     assert 200 == resp.status_code
     return resp.json()["files"]
+
+def assert_delete_all_files():
+    print("Sending DELETE /files")
+    resp = requests.delete(API_ROOT + "files", headers={CLIENT_HEADER: CLIENT_ID})
+    print("  Response [{}]: {}".format(resp.status_code, resp.text))
+    assert 204 == resp.status_code
 
 def assert_put_file(target_file_name, file_data, is_animated, is_new_file, width=None, height=None):
     print("Sending PUT /files/" + target_file_name)
@@ -363,6 +368,18 @@ def test_upload_files_and_get_files():
         f.seek(0)
         assert_put_file("smol_upload2.png", ("dont_care_filename", f, "image/png"), False, True)
     assert 2 == len(assert_list_files())
+
+@testcase
+def test_upload_files_and_delete_all_files():
+    assert_reset_state()
+    with open(ROOT_DIR / "assets" / "test" / "vertical_gradient.png", "rb") as f:
+        assert_put_file("smol_upload.png", ("dont_care_filename", f, "image/png"), False, True)
+        f.seek(0)
+        assert_put_file("smol_upload2.png", ("dont_care_filename", f, "image/png"), False, True)
+    assert 2 == len(assert_list_files())
+
+    assert_delete_all_files()
+    assert 0 == len(assert_list_files())
 
 @testcase
 def test_upload_files_and_modify_files():
