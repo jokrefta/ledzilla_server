@@ -33,13 +33,13 @@ impl Default for LedzillaServerState {
     }
 }
 
-pub fn run_server<Disp, F>(display_provider: F, config: LedzillaServerConfig) -> !
+pub fn run_server<Disp>(display_config: Disp::ConfigParams, server_config: LedzillaServerConfig) -> !
 where
-    F: Send + FnMut() -> Disp + 'static,
     Disp: GraphicsDisplay + std::fmt::Debug,
+    Disp::ConfigParams: Send + Clone + 'static,
 {
     let (snd, rcv) = std::sync::mpsc::sync_channel::<Command>(2);
-    let ip_port = format!("{}:{}", config.ip, config.port);
+    let ip_port = format!("{}:{}", server_config.ip, server_config.port);
 
     let upload_manager = Arc::new(Mutex::new(UploadManager::new()));
     let server_state = Arc::new(LedzillaServerState::default());
@@ -47,9 +47,10 @@ where
     {
         let server_state_clone = Arc::clone(&server_state);
         let upload_manager_clone = Arc::clone(&upload_manager);
-        let config_clone = config.clone();
+        let config_clone = server_config.clone();
         thread::spawn(move || {
-            let mut renderer = Renderer::new(display_provider, upload_manager_clone, config_clone);
+            let mut renderer: Renderer<Disp> =
+                Renderer::new(display_config, upload_manager_clone, config_clone);
             renderer.run(rcv);
         });
 
@@ -62,7 +63,7 @@ where
                 // i.e. must be callable many times
                 Arc::clone(&upload_manager_clone),
                 Arc::clone(&server_state_clone),
-                &config,
+                &server_config,
             )
         });
     }

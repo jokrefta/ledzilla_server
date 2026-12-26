@@ -1,8 +1,5 @@
 use std::process::ExitCode;
 
-#[cfg(feature = "simulator")]
-use embedded_graphics_simulator::{OutputSettingsBuilder, SimulatorDisplay, Window};
-
 use ledzilla_server::*;
 
 use crate::config_parse::ConfigParser;
@@ -47,74 +44,20 @@ fn main() -> ExitCode {
         #[cfg(not(feature = "simulator"))]
         panic!("Not compiled with simulator support!");
         #[cfg(feature = "simulator")]
-        run_server(
-            mk_sim_display_provider(&config_parser),
+        run_server::<display::SimulatorDisplayWrapper>(
+            config_parser.get_sim_config(),
             config_parser.get_ledzilla_config(),
         );
     } else {
         #[cfg(not(feature = "led"))]
         panic!("Not compiled with led support!");
         #[cfg(feature = "led")]
-        run_server(
-            mk_led_display_provider(&config_parser),
+        run_server::<display::LedDisplayWrapper>(
+            config_parser.get_led_config().unwrap(),
             config_parser.get_ledzilla_config(),
         );
     }
 
     // Server will run forever, so commenting this
     // ExitCode::SUCCESS
-}
-
-/// Create the closure which the renderer may invoke as needed to generate a new simulator display.
-/// The returned closure captures a reference to `config`, so may only be used while `config` is valid.
-#[cfg(feature = "simulator")]
-fn mk_sim_display_provider(config: &ConfigParser) -> impl FnMut() -> display::SimulatorDisplayWrapper + use<> {
-    {
-        let sim_config = config.get_sim_config();
-        move || {
-            use ledzilla_server::display::GraphicsDisplay;
-            type Color = embedded_graphics::pixelcolor::Rgb888;
-
-            let canvas: SimulatorDisplay<Color> = SimulatorDisplay::new(
-                embedded_graphics::geometry::Size::new(sim_config.width, sim_config.height),
-            );
-
-            let output_settings = OutputSettingsBuilder::new()
-                .scale(sim_config.scaling_factor)
-                .pixel_spacing(1)
-                .build();
-
-            log::info!("Creating simulator window");
-            let mut window = Window::new("Test", &output_settings);
-            window.set_max_fps(sim_config.target_fps);
-
-            let mut sim = display::SimulatorDisplayWrapper::new(window, canvas);
-            // Call update once so that the window actually appears
-            sim = sim.update_display();
-            sim
-        }
-    }
-}
-
-/// Create the closure which the renderer may invoke as needed to generate a new LED matrix display.
-/// The returned closure captures a reference to `config`, so may only be used while `config` is valid.
-#[cfg(feature = "led")]
-fn mk_led_display_provider(config: &ConfigParser) -> impl FnMut() -> display::LedDisplayWrapper + use<> {
-    #[cfg(not(feature = "led"))]
-    panic!("Not compiled with led support!");
-
-    #[cfg(feature = "led")]
-    {
-        let config = config.clone(); // Avoid lifetime issues (the returned closure sneeds to be valid for 'static)
-        move || {
-            use ledzilla_server::display::LedDisplayWrapper;
-
-            log::info!("Creating led display");
-            let led_config = config.get_led_config().unwrap();
-            let (matrix, canvas) =
-                rpi_led_panel::RGBMatrix::new(led_config).expect("Matrix initialization failed");
-
-            LedDisplayWrapper::new(matrix, canvas)
-        }
-    }
 }

@@ -3,6 +3,9 @@ use serde::Deserialize;
 #[cfg(feature = "led")]
 use rpi_led_panel::RGBMatrixConfig;
 
+#[cfg(feature = "simulator")]
+use ledzilla_server::display::SimConfig;
+
 #[derive(Debug, Clone)]
 pub struct ConfigParser {
     parsed_config: ParsedConfig,
@@ -23,7 +26,13 @@ impl ConfigParser {
 
     #[cfg(feature = "simulator")]
     pub fn get_sim_config(&self) -> SimConfig {
-        self.parsed_config.sim_config.clone()
+        let parsed_sim_config = &self.parsed_config.sim_config;
+        SimConfig {
+            width: parsed_sim_config.width,
+            height: parsed_sim_config.height,
+            scaling_factor: parsed_sim_config.scaling_factor,
+            target_fps: parsed_sim_config.target_fps,
+        }
     }
 
     #[cfg(feature = "led")]
@@ -114,7 +123,7 @@ struct ParsedConfig {
     led_config: ParsedLedConfig,
 
     #[cfg(feature = "simulator")]
-    sim_config: SimConfig,
+    sim_config: ParsedSimConfig,
 }
 
 #[derive(Debug, Clone, Deserialize)]
@@ -162,7 +171,7 @@ struct ParsedLedConfig {
 
 #[cfg(feature = "simulator")]
 #[derive(Debug, Clone, Deserialize)]
-pub struct SimConfig {
+pub struct ParsedSimConfig {
     pub width: u32,
     pub height: u32,
     pub scaling_factor: u32,

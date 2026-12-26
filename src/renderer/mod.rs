@@ -77,12 +77,11 @@ pub enum Command {
     },
 }
 
-pub struct Renderer<F, Disp>
+pub struct Renderer<Disp>
 where
-    F: FnMut() -> Disp,
     Disp: GraphicsDisplay + Debug,
 {
-    display_provider: F,
+    display_config: Disp::ConfigParams,
     // Should always be valid, but is Option so we can move out of &mut self
     state: StateWrapper<Disp>,
     components: Vec<MovableComponentDrawer>,
@@ -91,18 +90,18 @@ where
     config: LedzillaServerConfig,
 }
 
-impl<F, Disp> Renderer<F, Disp>
+impl<Disp> Renderer<Disp>
 where
-    F: FnMut() -> Disp,
     Disp: GraphicsDisplay + Debug,
+    Disp::ConfigParams: Clone,
 {
     pub fn new(
-        display_provider: F,
+        display_config: Disp::ConfigParams,
         upload_manager: Arc<Mutex<upload::UploadManager>>,
         config: LedzillaServerConfig,
     ) -> Self {
         Self {
-            display_provider,
+            display_config,
             state: StateWrapper::new(State::Stopped),
             components: Vec::new(),
             upload_manager,
@@ -163,7 +162,7 @@ where
             match (curstate, command) {
                 //__________________________________________________
                 (State::Stopped, Command::Start {response_sender}) => {
-                    Self::start_up(&mut self.display_provider, response_sender)
+                    Self::start_up(&self.display_config, response_sender)
                 }
                 //__________________________________________________
                 (State::Stopped, Command::Stop {response_sender}) => {
@@ -232,8 +231,8 @@ where
     // so we cannot borrow self.
 
     /// Create display and return next state. Send a true response on the channel.
-    fn start_up(display_provider: &mut F, success_sender: Sender<bool>) -> State<Disp> {
-        let display = (display_provider)();
+    fn start_up(display_config: &Disp::ConfigParams, success_sender: Sender<bool>) -> State<Disp> {
+        let display = Disp::new(display_config.clone());
         success_sender.send(true).unwrap();
 
         State::Rendering(state::RenderingState {
