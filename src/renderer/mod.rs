@@ -26,6 +26,8 @@ pub enum CommandError {
     InternalServerError(String),
     #[error("Bad user input. {0}")]
     UserInputError(String),
+    #[error("Invalid state. {0}")]
+    InvalidState(String),
 }
 
 impl From<draw::DrawerCreationError> for CommandError {
@@ -43,9 +45,18 @@ pub struct ComponentCommandParams {
     pub expiration_time: Option<std::time::Instant>,
 }
 
+#[derive(Debug, Clone)]
+pub struct MetricInfo {
+    pub renderer_frame_rate: f32,
+    pub display_refresh_rate: Option<f32>,
+}
+
+pub type GetMetricsCommandResult = Result<MetricInfo, CommandError>;
+
 #[derive(Debug)]
 pub enum Command {
     Start {
+        // TODO consider using Result intead of bool for this and Stop
         response_sender: Sender<bool>,
     },
     Stop {
@@ -60,6 +71,9 @@ pub enum Command {
     SetComponents {
         params: ComponentCommandParams,
         response_sender: Sender<Result<(), CommandError>>,
+    },
+    GetMetrics {
+        response_sender: Sender<GetMetricsCommandResult>,
     },
 }
 
@@ -192,6 +206,18 @@ where
                 //__________________________________________________
                 (state @ State::Stopped, Command::GetRunningStatus { response_sender }) => {
                     response_sender.send(false).unwrap();
+                    state
+                }
+                //__________________________________________________
+                (State::Rendering(rendering_state), Command::GetMetrics {response_sender}) => {
+                    Self::get_metrics(&rendering_state.recent_frame_timestamps, &rendering_state.display, response_sender);
+                    State::Rendering(rendering_state)
+                }
+                //__________________________________________________
+                (state, Command::GetMetrics {response_sender}) => {
+                    response_sender.send(
+                        Err(CommandError::InvalidState("Reading metrics only valid in rendering state (display 'on')".to_string()))
+                    ).unwrap();
                     state
                 }
                 //__________________________________________________
@@ -331,6 +357,27 @@ where
                 expiration_time,
             })
             .unwrap();
+    }
+
+    fn get_metrics(
+        recent_frame_timestamps: &VecDeque<std::time::Instant>,
+        display: &Disp,
+        response_sender: Sender<GetMetricsCommandResult>,
+    ) {
+        let mut metric_info = MetricInfo {
+            renderer_frame_rate: 0.0,
+            display_refresh_rate: None,
+        };
+        if let Some((renderer_fps, _)) = Self::compute_renderer_fps(recent_frame_timestamps) {
+            metric_info.renderer_frame_rate = renderer_fps;
+        }
+
+        // If display supports reading refresh rate, also read that
+        if let Some(r) = display.get_refresh_rate() {
+            metric_info.display_refresh_rate = Some(r as f32)
+        }
+
+        response_sender.send(Ok(metric_info)).unwrap();
     }
 
     /// Transform the list of component descriptions into a list of component drawers. These drawers hold

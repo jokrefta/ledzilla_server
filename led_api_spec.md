@@ -1,4 +1,4 @@
-API version: 0.8.3
+API version: 0.8.4
 
 Date: 2026-12-24
 
@@ -16,7 +16,7 @@ Returns display capabilities.
 {
   "width": 64,
   "height": 32,
-  "api_version": "0.8.3",
+  "api_version": "0.8.4",
   "available_fonts": ["mono_default_4x6", "mono_default_5x7", ...],
 }
 ```
@@ -41,6 +41,19 @@ A typical flow might look like:
 
 `200` with text body containing the ID of the last client to modify the display.
 
+## GET /metrics/framerate
+Returns current frame rates, averaged over an unspecified time period.
+
+`display_refresh_rate` might be absent when using the simulated display instead of real LED HW.
+
+**Response:**
+
+```json
+{
+  "renderer_frame_rate": 59,
+  "display_refresh_rate": 120
+}
+```
 
 
 ## GET /state

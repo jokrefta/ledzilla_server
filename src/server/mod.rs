@@ -76,6 +76,9 @@ pub fn handle_request(
             (GET) (/api/files) => {
                 api::handle_files_get(&upload_manager)
             },
+            (GET) (/api/metrics/framerate) => {
+                api::handle_metrics_framerate_get(&renderer_sender)
+            },
             (GET) (/api/info) => {
                 api::handle_info_get(config)
             },

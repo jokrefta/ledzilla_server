@@ -2,7 +2,10 @@
 # ruff: noqa: UP032
 """
 Some tests for the ledzilla server. Not 100% automated - some manual inspection is
-required to ensure proper output (especially for the display)
+required to ensure proper output. For instance, I need to watch the display
+in real time as it cycles through drawing the different test cases, to ensure it looks
+correct. Generally nowadays I comment out all the test cases except the new ones I'm adding
+so I don't have to cycle through all the ones that I know work.
 """
 
 
@@ -125,6 +128,16 @@ def assert_delete_file(target_file_name):
     resp = requests.delete(API_ROOT + "files/" + target_file_name, headers={CLIENT_HEADER: CLIENT_ID})
     print("  Response [{}]: {}".format(resp.status_code, resp.text))
     assert 204 == resp.status_code
+
+def assert_get_frame_rate() -> dict:
+    print("Sending GET /metrics/framerate")
+    resp = requests.get(API_ROOT + "metrics/framerate")
+    print("  Response [{}]: {}".format(resp.status_code, resp.text)) 
+    assert 200 == resp.status_code
+    as_json = resp.json()
+    assert "renderer_frame_rate" in as_json
+    return as_json
+
 
 #####################################################
 
@@ -718,6 +731,15 @@ def test_state_expiry():
     }
     assert_post_state(json_state)
     assert_flash_display(4)
+
+@testcase
+def test_query_frame_rate():
+    assert_reset_state()
+    assert_post_display_on()
+    sleep(0.3)
+    assert_get_frame_rate()
+    assert_post_display_off()
+
 
 print("Starting...")
 failures = 0

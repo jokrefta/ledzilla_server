@@ -17,11 +17,11 @@ use super::log_err_result;
 use crate::{
     LedzillaServerConfig, LedzillaServerState,
     graphics_component::ComponentList,
-    renderer::{Command, CommandError, ComponentCommandParams},
+    renderer::{Command, CommandError, ComponentCommandParams, GetMetricsCommandResult},
     upload::{self, AnimatedImageBuf, ImageBuf, UploadError, UploadManager, UploadedAsset},
 };
 
-const API_VERSION: &str = "0.8.3";
+const API_VERSION: &str = "0.8.4";
 
 #[derive(Debug, Error)]
 pub enum LedzillaApiError {
@@ -42,6 +42,9 @@ pub enum LedzillaApiError {
 
     #[error("Missing required header: {0}")]
     MissingRequiredHeader(String),
+
+    #[error("Rendering (on/off) state is not valid for that operation.")]
+    InvalidRendererState(#[from] CommandError),
 
     #[error("{0}")]
     _General(String),
@@ -65,6 +68,13 @@ struct FilesList<'a> {
 struct ComponentState {
     components: ComponentList,
     expiration_sec: Option<u32>,
+}
+
+#[skip_serializing_none]
+#[derive(serde::Deserialize, serde::Serialize)]
+struct FramerateMetrics {
+    pub renderer_frame_rate: f32,
+    pub display_refresh_rate: Option<f32>,
 }
 
 /// Equivalent to rouille::input::json::json_input() except it extracts the message as a string
@@ -144,6 +154,25 @@ pub fn handle_info_get(config: &LedzillaServerConfig) -> Response {
     })
 }
 
+pub fn handle_metrics_framerate_get(renderer: &SyncSender<Command>) -> Response {
+    let (response_sender, response_receiver) = channel::<GetMetricsCommandResult>();
+    trace!("sending get component state command");
+    renderer.send(Command::GetMetrics { response_sender }).unwrap();
+
+    let response_result = response_receiver.recv().unwrap();
+    let response = try_or_400!(log_err_result(response_result.map_err(|e| {
+        match e {
+            CommandError::InvalidState(_) => LedzillaApiError::InvalidRendererState(e),
+            _ => panic!("Unexpected error when getting metrics"),
+        }
+    })));
+    trace!("got metrics response {:?}", response);
+    Response::json(&FramerateMetrics {
+        renderer_frame_rate: response.renderer_frame_rate,
+        display_refresh_rate: response.display_refresh_rate,
+    })
+}
+
 pub fn handle_state_get(renderer: &SyncSender<Command>) -> Response {
     let (response_sender, response_receiver) = channel::<ComponentCommandParams>();
     trace!("sending get component state command");
@@ -192,6 +221,7 @@ pub fn handle_state_post(
         Ok(_) => Response::empty_204(),
         Err(CommandError::InternalServerError(s)) => panic!("Failed to set components - {}", s),
         Err(CommandError::UserInputError(s)) => Response::text(s).with_status_code(400),
+        Err(e) => panic!("Unexpected error {}", e),
     }
 }
 
