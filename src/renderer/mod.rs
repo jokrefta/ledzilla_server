@@ -60,7 +60,8 @@ pub enum Command {
         response_sender: Sender<bool>,
     },
     Stop {
-        response_sender: Sender<bool>,
+        // Set to None if no response needed (used for internally-triggered stop)
+        response_sender: Option<Sender<bool>>,
     },
     GetRunningStatus {
         response_sender: Sender<bool>,
@@ -131,9 +132,20 @@ where
             State::Stopped => command_receiver.recv().unwrap(),
             State::Rendering(..) => {
                 loop {
+                    let mut window_stop_requested = false;
                     self.state.update_rendering_state(|rs| {
-                        Self::render(&mut self.components, rs, self.config.fps_log_lvl)
+                        let new_rs = Self::render(&mut self.components, rs, self.config.fps_log_lvl);
+                        if new_rs.display.received_exit_event() {
+                            window_stop_requested = true;
+                        }
+                        new_rs
                     });
+
+                    if window_stop_requested {
+                        return Command::Stop {
+                            response_sender: None,
+                        };
+                    }
 
                     if let Some(t) = self.components_expiration
                         && std::time::Instant::now() > t
@@ -167,7 +179,9 @@ where
                 //__________________________________________________
                 (State::Stopped, Command::Stop {response_sender}) => {
                     // no-op
-                    response_sender.send(true).unwrap();
+                    if let Some(sender) = response_sender {
+                        sender.send(true).unwrap();
+                    }
                     State::Stopped
                 }
                 //__________________________________________________
@@ -243,8 +257,10 @@ where
     }
 
     /// Shut down display and return next state. Send a true response on the channel.
-    fn shut_down(success_sender: Sender<bool>) -> State<Disp> {
-        success_sender.send(true).unwrap();
+    fn shut_down(success_sender: Option<Sender<bool>>) -> State<Disp> {
+        if let Some(sender) = success_sender {
+            sender.send(true).unwrap();
+        }
         State::Stopped
     }
 

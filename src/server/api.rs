@@ -249,7 +249,11 @@ pub fn handle_display_set_on_off(
     try_or_400!(log_err_result(match extract_text_body(req) {
         Ok(txt) if txt.trim().eq_ignore_ascii_case("off") => {
             trace!("sending display stop command");
-            renderer.send(Command::Stop { response_sender }).unwrap();
+            renderer
+                .send(Command::Stop {
+                    response_sender: Some(response_sender),
+                })
+                .unwrap();
 
             if !response_receiver.recv().unwrap() {
                 panic!("Failed to stop display");
