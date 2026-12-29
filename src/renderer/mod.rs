@@ -76,6 +76,13 @@ pub enum Command {
     GetMetrics {
         response_sender: Sender<GetMetricsCommandResult>,
     },
+    GetConfigProperties {
+        response_sender: Sender<String>,
+    },
+    SetConfigProperties {
+        properties: String,
+        response_sender: Sender<Result<(), CommandError>>,
+    },
 }
 
 pub struct Renderer<Disp>
@@ -94,7 +101,7 @@ where
 impl<Disp> Renderer<Disp>
 where
     Disp: GraphicsDisplay + Debug,
-    Disp::ConfigParams: Clone,
+    Disp::ConfigParams: Clone + for<'a> serde::Deserialize<'a> + serde::Serialize,
 {
     pub fn new(
         display_config: Disp::ConfigParams,
@@ -231,6 +238,16 @@ where
                     response_sender.send(
                         Err(CommandError::InvalidState("Reading metrics only valid in rendering state (display 'on')".to_string()))
                     ).unwrap();
+                    state
+                }
+                //__________________________________________________
+                (state, Command::GetConfigProperties { response_sender }) => {
+                    Self::get_display_config(&self.display_config, response_sender);
+                    state
+                }
+                //__________________________________________________
+                (state, Command::SetConfigProperties { response_sender, properties }) => {
+                    Self::set_display_config(&mut self.display_config, properties, response_sender);
                     state
                 }
                 //__________________________________________________
@@ -399,6 +416,33 @@ where
         }
 
         response_sender.send(Ok(metric_info)).unwrap();
+    }
+
+    /// Retrieve the current display config as json
+    fn get_display_config(current_config: &Disp::ConfigParams, response_sender: Sender<String>) {
+        response_sender
+            .send(serde_json::to_string(current_config).unwrap())
+            .unwrap();
+    }
+
+    /// Set the current display config as json
+    fn set_display_config(
+        current_config: &mut Disp::ConfigParams,
+        new_config_json: String,
+        response_sender: Sender<Result<(), CommandError>>,
+    ) {
+        log::info!("Setting display config to {}", new_config_json);
+        match serde_json::from_str(&new_config_json) {
+            Ok(parsed_cfg) => {
+                *current_config = parsed_cfg;
+                response_sender.send(Ok(())).unwrap();
+            }
+            Err(e) => {
+                response_sender
+                    .send(Err(CommandError::UserInputError(e.to_string())))
+                    .unwrap();
+            }
+        }
     }
 
     /// Transform the list of component descriptions into a list of component drawers. These drawers hold

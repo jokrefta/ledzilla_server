@@ -9,6 +9,7 @@ so I don't have to cycle through all the ones that I know work.
 """
 
 
+import copy
 import random
 import traceback
 from collections.abc import Callable
@@ -138,6 +139,20 @@ def assert_get_frame_rate() -> dict:
     assert "renderer_frame_rate" in as_json
     return as_json
 
+def assert_get_hw_params() -> dict:
+    print("Sending GET /hw-params")
+    resp = requests.get(API_ROOT + "hw-params")
+    print("  Response [{}]: {}".format(resp.status_code, resp.text)) 
+    assert 200 == resp.status_code
+    as_json = resp.json()
+    return as_json
+
+def assert_post_hw_params(params: dict):
+    print("Sending POST /hw-params : ", params)
+    resp = requests.get(API_ROOT + "hw-params")
+    resp = requests.post(API_ROOT + "hw-params", json=params, headers={CLIENT_HEADER: CLIENT_ID})
+    print("  Response [{}]: {}".format(resp.status_code, resp.text)) 
+    assert 204 == resp.status_code
 
 #####################################################
 
@@ -739,6 +754,34 @@ def test_query_frame_rate():
     sleep(0.3)
     assert_get_frame_rate()
     assert_post_display_off()
+@testcase
+def test_query_hw_params():
+    assert_reset_state()
+    assert_post_display_on()
+    sleep(0.3)
+    assert_get_hw_params()
+    assert_post_display_off()
+
+@testcase
+def test_edit_hw_params():
+    assert_reset_state()
+    assert_post_display_on()
+    sleep(0.3)
+    orig_config = assert_get_hw_params()
+
+    # since sim and real HW have different parameters, just pick one from sim to tweak for this test
+    if "scaling_factor" not in orig_config:
+        print("Evidently not running with sim... skipping rest of test case")
+
+    config = copy.deepcopy(orig_config)
+    config["scaling_factor"] = 2
+    assert_post_hw_params(config)
+    assert assert_get_hw_params() == config
+    assert_post_display_off()
+    # Now turn display on again and it should reflect the updated settings
+    assert_flash_display(1)
+    # now reset for next test case
+    assert_post_hw_params(orig_config)
 
 
 print("Starting...")

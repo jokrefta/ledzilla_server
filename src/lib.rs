@@ -36,7 +36,7 @@ impl Default for LedzillaServerState {
 pub fn run_server<Disp>(display_config: Disp::ConfigParams, server_config: LedzillaServerConfig) -> !
 where
     Disp: GraphicsDisplay + std::fmt::Debug,
-    Disp::ConfigParams: Send + Clone + 'static,
+    Disp::ConfigParams: Send + Clone + 'static + for<'a> serde::Deserialize<'a> + serde::Serialize,
 {
     let (snd, rcv) = std::sync::mpsc::sync_channel::<Command>(2);
     let ip_port = format!("{}:{}", server_config.ip, server_config.port);

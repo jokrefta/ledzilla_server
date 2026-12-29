@@ -112,11 +112,12 @@ where
     }
 }
 
-fn extract_text_body(request: &Request) -> Result<String, LedzillaApiError> {
+fn extract_text_body(request: &Request, ignore_content_type: bool) -> Result<String, LedzillaApiError> {
     // TODO: handle encoding ; return NotUtf8 if a non-utf8 charset is sent
     // if no encoding is specified by the client, the default is `US-ASCII` which is compatible with UTF8
 
-    if let Some(header) = request.header("Content-Type")
+    if !ignore_content_type
+        && let Some(header) = request.header("Content-Type")
         && !header.starts_with("text/plain")
     {
         return Err(LedzillaApiError::TextExtractionError(
@@ -171,6 +172,42 @@ pub fn handle_metrics_framerate_get(renderer: &SyncSender<Command>) -> Response 
         renderer_frame_rate: response.renderer_frame_rate,
         display_refresh_rate: response.display_refresh_rate,
     })
+}
+
+pub fn handle_hw_params_get(renderer: &SyncSender<Command>) -> Response {
+    let (response_sender, response_receiver) = channel::<String>();
+    trace!("sending get hw params command");
+    renderer
+        .send(Command::GetConfigProperties { response_sender })
+        .unwrap();
+
+    let response = response_receiver.recv().unwrap();
+    trace!("got hw params response {:?}", response);
+    // response is already in json format
+    Response::text(response).with_unique_header("Content-Type", "application/json; charset=utf-8")
+}
+
+pub fn handle_hw_params_post(
+    req: &Request,
+    renderer: &SyncSender<Command>,
+    server_state: &LedzillaServerState,
+) -> Response {
+    *server_state.last_client_id.lock().unwrap() = try_or_400!(log_err_result(extract_client_id_header(req)));
+
+    let (response_sender, response_receiver) = channel::<Result<(), CommandError>>();
+    let content = try_or_400!(log_err_result(extract_text_body(req, true)));
+    renderer
+        .send(Command::SetConfigProperties {
+            properties: content,
+            response_sender,
+        })
+        .unwrap();
+
+    match response_receiver.recv().unwrap() {
+        Ok(_) => Response::empty_204(),
+        Err(CommandError::UserInputError(s)) => Response::text(s).with_status_code(400),
+        Err(e) => panic!("Unexpected error {}", e),
+    }
 }
 
 pub fn handle_state_get(renderer: &SyncSender<Command>) -> Response {
@@ -246,7 +283,7 @@ pub fn handle_display_set_on_off(
 
     let (response_sender, response_receiver) = channel::<bool>();
 
-    try_or_400!(log_err_result(match extract_text_body(req) {
+    try_or_400!(log_err_result(match extract_text_body(req, false) {
         Ok(txt) if txt.trim().eq_ignore_ascii_case("off") => {
             trace!("sending display stop command");
             renderer

@@ -82,6 +82,12 @@ pub fn handle_request(
             (GET) (/api/info) => {
                 api::handle_info_get(config)
             },
+            (GET) (/api/hw-params) => {
+                api::handle_hw_params_get(&renderer_sender)
+            },
+            (POST) (/api/hw-params) => {
+                api::handle_hw_params_post(req, &renderer_sender, &server_state)
+            },
             (GET) (/api/state) => {
                 api::handle_state_get(&renderer_sender)
             },
