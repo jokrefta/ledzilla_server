@@ -246,14 +246,20 @@ where
 
     /// Create display and return next state. Send a true response on the channel.
     fn start_up(display_config: &Disp::ConfigParams, success_sender: Sender<bool>) -> State<Disp> {
-        let display = Disp::new(display_config.clone());
-        success_sender.send(true).unwrap();
-
-        State::Rendering(state::RenderingState {
-            display,
-            recent_frame_timestamps: VecDeque::with_capacity(FRAME_TIME_HISTORY_SIZE),
-            last_fps_log_time: std::time::Instant::now(),
-        })
+        match Disp::try_create(display_config.clone()) {
+            Ok(display) => {
+                success_sender.send(true).unwrap();
+                State::Rendering(state::RenderingState {
+                    display,
+                    recent_frame_timestamps: VecDeque::with_capacity(FRAME_TIME_HISTORY_SIZE),
+                    last_fps_log_time: std::time::Instant::now(),
+                })
+            }
+            Err(_) => {
+                success_sender.send(false).unwrap();
+                State::Stopped
+            }
+        }
     }
 
     /// Shut down display and return next state. Send a true response on the channel.

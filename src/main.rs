@@ -53,7 +53,7 @@ fn main() -> ExitCode {
         panic!("Not compiled with led support!");
         #[cfg(feature = "led")]
         run_server::<display::LedDisplayWrapper>(
-            config_parser.get_led_config().unwrap(),
+            config_parser.get_led_config(),
             config_parser.get_ledzilla_config(),
         );
     }

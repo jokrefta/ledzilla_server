@@ -1,17 +1,24 @@
 use std::fmt::Debug;
 
 use embedded_graphics::pixelcolor::Rgb888;
+use serde::{Deserialize, Serialize};
 
 #[cfg(feature = "led")]
-pub use led::LedDisplayWrapper;
+pub use led::{LedDisplayWrapper, LedHwConfig};
 #[cfg(feature = "simulator")]
 pub use simulator::{SimConfig, SimulatorDisplayWrapper};
+
+fn default_fps() -> u32 {
+    75
+}
 
 pub trait GraphicsDisplay {
     type DrawTarget: embedded_graphics::draw_target::DrawTarget<Color = Rgb888, Error: Debug>;
     type ConfigParams: Debug;
 
-    fn new(params: Self::ConfigParams) -> Self;
+    fn try_create(params: Self::ConfigParams) -> Result<Self, String>
+    where
+        Self: Sized;
 
     /// Call this to get a canvas to draw onto, then call update_display
     fn get_draw_target(&mut self) -> &mut Self::DrawTarget;
@@ -36,11 +43,12 @@ mod simulator {
     use embedded_graphics::pixelcolor::{Rgb888, RgbColor};
     use embedded_graphics_simulator::{OutputSettingsBuilder, SimulatorDisplay, SimulatorEvent, Window};
 
-    #[derive(Debug, Clone)]
+    #[derive(Debug, Clone, Deserialize, Serialize)]
     pub struct SimConfig {
         pub width: u32,
         pub height: u32,
         pub scaling_factor: u32,
+        #[serde(default = "default_fps")]
         pub target_fps: u32,
     }
 
@@ -61,7 +69,7 @@ mod simulator {
         type DrawTarget = SimulatorDisplay<Rgb888>;
         type ConfigParams = SimConfig;
 
-        fn new(params: Self::ConfigParams) -> Self {
+        fn try_create(params: Self::ConfigParams) -> Result<Self, String> {
             let canvas = Self::DrawTarget::new(embedded_graphics::geometry::Size::new(
                 params.width,
                 params.height,
@@ -79,7 +87,7 @@ mod simulator {
             let mut sim_instance = Self { canvas, window };
             // Call update once so that the window actually appears
             sim_instance = sim_instance.update_display();
-            sim_instance
+            Ok(sim_instance)
         }
 
         fn get_draw_target(&mut self) -> &mut SimulatorDisplay<Rgb888> {
@@ -100,8 +108,60 @@ mod simulator {
 
 #[cfg(feature = "led")]
 mod led {
+    use std::str::FromStr;
+
     use super::*;
     use rpi_led_panel::{Canvas, RGBMatrix};
+
+    #[derive(Debug, Clone, Deserialize, Serialize)]
+    pub struct LedHwConfig {
+        rows: usize,
+        cols: usize,
+        chain_length: Option<usize>,
+        num_chains: Option<usize>,
+        pwm_bits: Option<usize>,
+        pwm_dither_bits: Option<usize>,
+        pwm_lsb_ns: Option<u32>,
+        gpio_slowdown: Option<u32>,
+        pixel_mappers: Option<Vec<String>>,
+        brightness: Option<u8>,
+
+        #[serde(default = "default_fps")]
+        refresh_rate: u32,
+    }
+
+    impl TryFrom<LedHwConfig> for rpi_led_panel::RGBMatrixConfig {
+        type Error = String;
+        fn try_from(from_cfg: LedHwConfig) -> Result<Self, Self::Error> {
+            let mut converted = rpi_led_panel::RGBMatrixConfig::default();
+
+            converted.rows = from_cfg.rows;
+            converted.cols = from_cfg.cols;
+            converted.chain_length = from_cfg.chain_length.unwrap_or(converted.chain_length);
+            converted.parallel = from_cfg.num_chains.unwrap_or(converted.parallel);
+            converted.pwm_bits = from_cfg.pwm_bits.unwrap_or(converted.pwm_bits);
+            converted.pwm_lsb_nanoseconds = from_cfg.pwm_lsb_ns.unwrap_or(converted.pwm_lsb_nanoseconds);
+            converted.dither_bits = from_cfg.pwm_dither_bits.unwrap_or(converted.dither_bits);
+            converted.slowdown = from_cfg.gpio_slowdown;
+            if let Some(arr) = from_cfg.pixel_mappers.as_ref() {
+                for s in arr {
+                    let mapper = rpi_led_panel::NamedPixelMapperType::from_str(s).map_err(|e| e.to_string());
+                    converted.pixelmapper.push(mapper?);
+                }
+            }
+            converted.led_brightness = from_cfg.brightness.unwrap_or(converted.led_brightness);
+
+            converted.refresh_rate = from_cfg.refresh_rate as usize;
+
+            // In old rpi_led_panel versions this was not defaulted properly so set it explicitly to be safe
+            converted.hardware_mapping = rpi_led_panel::HardwareMapping::regular();
+
+            // Need to keep sudo privs to be able to turn display off/on multiple times. TODO make use of the new suspend capability in rpi_led_panel
+            converted.no_drop_privs = true;
+
+            Ok(converted)
+        }
+    }
 
     #[derive(Debug)]
     pub struct LedDisplayWrapper {
@@ -112,17 +172,18 @@ mod led {
 
     impl GraphicsDisplay for LedDisplayWrapper {
         type DrawTarget = Canvas;
-        type ConfigParams = rpi_led_panel::RGBMatrixConfig;
+        type ConfigParams = LedHwConfig;
 
-        fn new(params: Self::ConfigParams) -> Self {
+        fn try_create(params: Self::ConfigParams) -> Result<Self, String> {
             log::info!("Creating led display");
+            let matrix_config: rpi_led_panel::RGBMatrixConfig = params.try_into()?;
             let (matrix, current_canvas) =
-                rpi_led_panel::RGBMatrix::new(params).expect("Matrix initialization failed");
+                rpi_led_panel::RGBMatrix::new(matrix_config).map_err(|e| e.to_string())?;
 
-            Self {
+            Ok(Self {
                 matrix,
                 current_canvas,
-            }
+            })
         }
 
         fn get_draw_target(&mut self) -> &mut Canvas {
