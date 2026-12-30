@@ -51,17 +51,17 @@ pub struct MetricInfo {
     pub display_refresh_rate: Option<f32>,
 }
 
+pub type CommandResult = Result<(), CommandError>;
 pub type GetMetricsCommandResult = Result<MetricInfo, CommandError>;
 
 #[derive(Debug)]
 pub enum Command {
     Start {
-        // TODO consider using Result intead of bool for this and Stop
-        response_sender: Sender<bool>,
+        response_sender: Sender<CommandResult>,
     },
     Stop {
         // Set to None if no response needed (used for internally-triggered stop)
-        response_sender: Option<Sender<bool>>,
+        response_sender: Option<Sender<CommandResult>>,
     },
     GetRunningStatus {
         response_sender: Sender<bool>,
@@ -71,7 +71,7 @@ pub enum Command {
     },
     SetComponents {
         params: ComponentCommandParams,
-        response_sender: Sender<Result<(), CommandError>>,
+        response_sender: Sender<CommandResult>,
     },
     GetMetrics {
         response_sender: Sender<GetMetricsCommandResult>,
@@ -81,7 +81,7 @@ pub enum Command {
     },
     SetConfigProperties {
         properties: String,
-        response_sender: Sender<Result<(), CommandError>>,
+        response_sender: Sender<CommandResult>,
     },
 }
 
@@ -187,7 +187,7 @@ where
                 (State::Stopped, Command::Stop {response_sender}) => {
                     // no-op
                     if let Some(sender) = response_sender {
-                        sender.send(true).unwrap();
+                        sender.send(Ok(())).unwrap();
                     }
                     State::Stopped
                 }
@@ -198,7 +198,7 @@ where
                 //__________________________________________________
                 (state @ State::Rendering {..}, Command::Start {response_sender}) => {
                     // no-op
-                    response_sender.send(true).unwrap();
+                    response_sender.send(Ok(())).unwrap();
                     state
                 }
                 //__________________________________________________
@@ -262,27 +262,29 @@ where
     // so we cannot borrow self.
 
     /// Create display and return next state. Send a true response on the channel.
-    fn start_up(display_config: &Disp::ConfigParams, success_sender: Sender<bool>) -> State<Disp> {
+    fn start_up(display_config: &Disp::ConfigParams, success_sender: Sender<CommandResult>) -> State<Disp> {
         match Disp::try_create(display_config.clone()) {
             Ok(display) => {
-                success_sender.send(true).unwrap();
+                success_sender.send(Ok(())).unwrap();
                 State::Rendering(state::RenderingState {
                     display,
                     recent_frame_timestamps: VecDeque::with_capacity(FRAME_TIME_HISTORY_SIZE),
                     last_fps_log_time: std::time::Instant::now(),
                 })
             }
-            Err(_) => {
-                success_sender.send(false).unwrap();
+            Err(e) => {
+                success_sender
+                    .send(Err(CommandError::InternalServerError(e)))
+                    .unwrap();
                 State::Stopped
             }
         }
     }
 
     /// Shut down display and return next state. Send a true response on the channel.
-    fn shut_down(success_sender: Option<Sender<bool>>) -> State<Disp> {
+    fn shut_down(success_sender: Option<Sender<CommandResult>>) -> State<Disp> {
         if let Some(sender) = success_sender {
-            sender.send(true).unwrap();
+            sender.send(Ok(())).unwrap();
         }
         State::Stopped
     }

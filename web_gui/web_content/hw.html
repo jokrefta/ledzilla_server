@@ -1,0 +1,53 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>LEDzilla hardware debug</title>
+  <link rel="stylesheet" href="ledzilla.css" />
+  <style>
+    #hw-page {
+      display: flex;
+      flex-direction: column;
+      gap: 12px;
+      width: 100%;
+      max-width: 800px;
+      margin: 0 auto;
+      padding: 24px;
+    }
+    #hw-params {
+      min-height: 360px;
+      resize: vertical;
+      padding: 10px;
+      background: var(--surface-2);
+      color: var(--text);
+      border: 1px solid var(--border);
+      border-radius: var(--radius);
+      font-family: var(--font-mono);
+      font-size: 13px;
+    }
+    #hw-params:focus {
+      outline: none;
+      border-color: var(--accent);
+    }
+  </style>
+</head>
+<body>
+
+<header>
+  <h1>LEDzilla hardware debug</h1>
+</header>
+
+<div id="hw-page">
+  <a href="index.html" style="color: var(--accent)">Back to main page</a>
+  <button id="btn-get-hw" type="button" class="btn btn-secondary">Get hardware config</button>
+  <textarea id="hw-params" spellcheck="false" aria-label="Hardware config JSON"
+            placeholder="Get the hardware config, then edit it here"></textarea>
+  <button id="btn-post-hw" type="button" class="btn btn-primary">Send config to hardware</button>
+  <p>Changes may not take effect until the display is turned off and on again.</p>
+  <div id="log"></div>
+</div>
+
+<script type="module" src="hw.js"></script>
+</body>
+</html>

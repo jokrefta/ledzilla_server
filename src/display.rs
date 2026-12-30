@@ -70,6 +70,10 @@ mod simulator {
         type ConfigParams = SimConfig;
 
         fn try_create(params: Self::ConfigParams) -> Result<Self, String> {
+            if params.scaling_factor == 0 {
+                return Err("Scaling factor must be positive".to_string());
+            }
+
             let canvas = Self::DrawTarget::new(embedded_graphics::geometry::Size::new(
                 params.width,
                 params.height,

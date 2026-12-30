@@ -17,7 +17,7 @@ use super::log_err_result;
 use crate::{
     LedzillaServerConfig, LedzillaServerState,
     graphics_component::ComponentList,
-    renderer::{Command, CommandError, ComponentCommandParams, GetMetricsCommandResult},
+    renderer::{Command, CommandError, CommandResult, ComponentCommandParams, GetMetricsCommandResult},
     upload::{self, AnimatedImageBuf, ImageBuf, UploadError, UploadManager, UploadedAsset},
 };
 
@@ -281,7 +281,7 @@ pub fn handle_display_set_on_off(
 ) -> Response {
     *server_state.last_client_id.lock().unwrap() = try_or_400!(log_err_result(extract_client_id_header(req)));
 
-    let (response_sender, response_receiver) = channel::<bool>();
+    let (response_sender, response_receiver) = channel::<CommandResult>();
 
     try_or_400!(log_err_result(match extract_text_body(req, false) {
         Ok(txt) if txt.trim().eq_ignore_ascii_case("off") => {
@@ -292,9 +292,7 @@ pub fn handle_display_set_on_off(
                 })
                 .unwrap();
 
-            if !response_receiver.recv().unwrap() {
-                panic!("Failed to stop display");
-            }
+            response_receiver.recv().unwrap().unwrap();
             trace!("got display stop response");
 
             Ok(Response::empty_204())
@@ -303,9 +301,7 @@ pub fn handle_display_set_on_off(
             trace!("sending display start command");
             renderer.send(Command::Start { response_sender }).unwrap();
 
-            if !response_receiver.recv().unwrap() {
-                panic!("Failed to start display");
-            }
+            response_receiver.recv().unwrap().unwrap();
             trace!("got display start response");
             Ok(Response::empty_204())
         }
