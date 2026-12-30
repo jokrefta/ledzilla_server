@@ -1,4 +1,4 @@
-API version: 0.8.4
+API version: 0.8.5
 
 Date: 2026-12-24
 
@@ -16,7 +16,7 @@ Returns display capabilities.
 {
   "width": 64,
   "height": 32,
-  "api_version": "0.8.4",
+  "api_version": "0.8.5",
   "available_fonts": ["mono_default_4x6", "mono_default_5x7", ...],
 }
 ```
@@ -151,6 +151,26 @@ Requires a `Ledzilla-Client-ID` header.
 **Response:**
 - `204 No Content` on success
 - `404 Not Found` if file does not exist
+
+## GET /hw-params (experimental)
+Retrieve a JSON structure representing configurable parameters for the LED hardware. The exact contents will differ depending on whether
+the server is running in simulated mode vs with real hardware. The contents are left unspecified by this document.
+
+The returned json object may be modified and updated via the corresponding **POST** API endpoint.
+
+**Response:**
+- 200 with a json object
+
+## POST /hw-params (experimental)
+Update configurable parameters for the LED hardware. The exact contents will differ depending on whether
+the server is running in simulated mode vs with real hardware. The contents are left unspecified by this document, but should
+match the format returned by the corresponding **GET** API endpoint.
+
+The updated configuration may not take effect until the next time the display's on-off-state is cycled.
+
+**Response:**
+- `204 No Content` on success
+- `400` if there is an error (such as with parsing and validating the JSON).
 
 ---
 

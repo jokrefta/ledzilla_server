@@ -21,7 +21,7 @@ use crate::{
     upload::{self, AnimatedImageBuf, ImageBuf, UploadError, UploadManager, UploadedAsset},
 };
 
-const API_VERSION: &str = "0.8.4";
+const API_VERSION: &str = "0.8.5";
 
 #[derive(Debug, Error)]
 pub enum LedzillaApiError {
